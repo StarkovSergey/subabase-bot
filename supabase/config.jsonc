@@ -508,6 +508,10 @@
     "telegram-webhook": {
       "enabled": true,
       "verify_jwt": false
+    },
+    "set-webhook": {
+      "enabled": true,
+      "verify_jwt": false
     }
   }
 }
