@@ -1,0 +1,44 @@
+# C4 Level 3 — Component: Конвертация валют
+
+Компоненты, задействованные в сценарии [`uc-convert-currency`](../../use-cases/user/uc-convert-currency.md). Общая картина — в [`c4-3-component.md`](c4-3-component.md).
+
+> **Переходный этап.** Use case импортирует presenter напрямую (связь `use case → presenter`). Это **временное нарушение** направления зависимостей: позже оно будет устранено инверсией зависимостей через порты.
+
+```mermaid
+C4Component
+title Component Diagram — Конвертация валют (/convert)
+
+System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
+
+Container_Boundary(backend, "Bot Backend") {
+    Boundary(presentation, "Presentation", "Module") {
+        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
+        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду /convert и передаёт сумму и коды валют в use case")
+        Component(convert_presenter, "Convert Currency Presenter", "JavaScript Module", "Формирует тексты: результат, неверный формат, неизвестная валюта, сервис недоступен")
+    }
+
+    Boundary(application, "Application", "Module") {
+        Component(convert_uc, "Convert Currency Use Case", "JavaScript Module", "Валидирует запрос, считает сумму по курсу, выбирает ответ и отправляет")
+    }
+
+    Boundary(adapters, "Adapters", "Module") {
+        Component(frankfurter_client, "Frankfurter API Client", "JavaScript Module", "Запрос курса одной валюты к другой")
+        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendMessage")
+    }
+}
+
+Boundary(external_apis, "External APIs") {
+    System_Ext(frankfurter, "Frankfurter", "API курсов валют")
+}
+
+UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+
+Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
+Rel(webhook_router, message_router, "передаёт Update")
+Rel(message_router, convert_uc, "команда /convert, сумма, из валюты, в валюту")
+Rel(convert_uc, convert_presenter, "тексты ответов (временная зависимость)")
+Rel(convert_uc, frankfurter_client, "получить курс")
+Rel(convert_uc, telegram_client, "sendMessage")
+Rel(frankfurter_client, frankfurter, "GET /v2/rate", "HTTPS")
+Rel(telegram_client, telegram, "Bot API", "HTTPS")
+```

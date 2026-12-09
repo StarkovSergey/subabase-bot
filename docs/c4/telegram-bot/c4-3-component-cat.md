@@ -1,0 +1,44 @@
+# C4 Level 3 — Component: Котик (с надписью или без)
+
+Компоненты, задействованные в сценарии [`uc-cat`](../../use-cases/user/uc-cat.md). Общая картина — в [`c4-3-component.md`](c4-3-component.md).
+
+> **Переходный этап.** Use case импортирует presenter напрямую (связь `use case → presenter`). Это **временное нарушение** направления зависимостей: позже оно будет устранено инверсией зависимостей через порты.
+
+```mermaid
+C4Component
+title Component Diagram — Котик (/cat [текст])
+
+System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
+
+Container_Boundary(backend, "Bot Backend") {
+    Boundary(presentation, "Presentation", "Module") {
+        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
+        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду /cat и передаёт необязательный текст после неё (слова через пробел) в use case")
+        Component(cat_presenter, "Get Cat Presenter", "JavaScript Module", "Формирует тексты ошибок: слишком длинный текст, текст не принят, сервис недоступен, не удалось отправить")
+    }
+
+    Boundary(application, "Application", "Module") {
+        Component(cat_uc, "Get Cat Use Case", "JavaScript Module", "Валидирует длину текста (если он есть, не длиннее 30 символов), по наличию текста выбирает, какого котика запросить (с надписью или без), отправляет фото; при ошибке выбирает текст ответа и отправляет его")
+    }
+
+    Boundary(adapters, "Adapters", "Module") {
+        Component(cataas_client, "CATAAS API Client", "JavaScript Module", "Два метода: адрес картинки со случайным котиком без надписи и с надписью; кодирует текст для адреса, ошибки приводит к кодам textRejected и serviceUnavailable")
+        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendPhoto, sendMessage")
+    }
+}
+
+Boundary(external_apis, "External APIs") {
+    System_Ext(cataas, "CATAAS", "API картинок с котиками и надписью")
+}
+
+UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+
+Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
+Rel(webhook_router, message_router, "передаёт Update")
+Rel(message_router, cat_uc, "команда /cat, текст надписи (необязателен)")
+Rel(cat_uc, cat_presenter, "тексты ответов (временная зависимость)")
+Rel(cat_uc, cataas_client, "котик без надписи или с надписью (выбор по наличию текста)")
+Rel(cat_uc, telegram_client, "sendPhoto, sendMessage")
+Rel(cataas_client, cataas, "GET /cat?json=true, GET /cat/says/{text}?json=true", "HTTPS")
+Rel(telegram_client, telegram, "Bot API", "HTTPS")
+```
