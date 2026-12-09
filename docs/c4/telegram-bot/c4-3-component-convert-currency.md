@@ -10,20 +10,20 @@ title Component Diagram — Конвертация валют (/convert)
 
 System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
 
-Container_Boundary(backend, "Bot Backend") {
+Container_Boundary(backend, "Telegram Webhook Function") {
     Boundary(presentation, "Presentation", "Module") {
-        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
-        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду /convert и передаёт сумму и коды валют в use case")
-        Component(convert_presenter, "Convert Currency Presenter", "JavaScript Module", "Формирует тексты: результат, неверный формат, неизвестная валюта, сервис недоступен")
+        Component(webhook_router, "Telegram Webhook Function", "Supabase Edge Function", "Проверяет секрет webhook (заголовок X-Telegram-Bot-Api-Secret-Token) и передаёт Update в message router; ошибки обработки не пробрасывает, чтобы Telegram не повторял запрос")
+        Component(message_router, "Telegram Message Router", "TypeScript Module", "Определяет команду /convert и передаёт сумму и коды валют в use case")
+        Component(convert_presenter, "Convert Currency Presenter", "TypeScript Module", "Формирует тексты: результат, неверный формат, неизвестная валюта, сервис недоступен")
     }
 
     Boundary(application, "Application", "Module") {
-        Component(convert_uc, "Convert Currency Use Case", "JavaScript Module", "Валидирует запрос, считает сумму по курсу, выбирает ответ и отправляет")
+        Component(convert_uc, "Convert Currency Use Case", "TypeScript Module", "Валидирует запрос, считает сумму по курсу, выбирает ответ и отправляет")
     }
 
     Boundary(adapters, "Adapters", "Module") {
-        Component(frankfurter_client, "Frankfurter API Client", "JavaScript Module", "Запрос курса одной валюты к другой")
-        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendMessage")
+        Component(frankfurter_client, "Frankfurter API Client", "TypeScript Module", "Запрос курса одной валюты к другой")
+        Component(telegram_client, "Telegram API Client", "TypeScript Module", "Вызовы Bot API: sendMessage")
     }
 }
 
@@ -33,7 +33,7 @@ Boundary(external_apis, "External APIs") {
 
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
+Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, convert_uc, "команда /convert, сумма, из валюты, в валюту")
 Rel(convert_uc, convert_presenter, "тексты ответов (временная зависимость)")

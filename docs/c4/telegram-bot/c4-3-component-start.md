@@ -10,25 +10,25 @@ title Component Diagram — Приветствие (/start)
 
 System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
 
-Container_Boundary(backend, "Bot Backend") {
+Container_Boundary(backend, "Telegram Webhook Function") {
     Boundary(presentation, "Presentation", "Module") {
-        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
-        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду /start и передаёт имя из профиля в use case")
-        Component(start_presenter, "Start Presenter", "JavaScript Module", "Формирует текст приветствия с именем или без него")
+        Component(webhook_router, "Telegram Webhook Function", "Supabase Edge Function", "Проверяет секрет webhook (заголовок X-Telegram-Bot-Api-Secret-Token) и передаёт Update в message router; ошибки обработки не пробрасывает, чтобы Telegram не повторял запрос")
+        Component(message_router, "Telegram Message Router", "TypeScript Module", "Определяет команду /start и передаёт имя из профиля в use case")
+        Component(start_presenter, "Start Presenter", "TypeScript Module", "Формирует текст приветствия с именем или без него")
     }
 
     Boundary(application, "Application", "Module") {
-        Component(start_uc, "Start Message Use Case", "JavaScript Module", "Выбирает приветствие и отправляет его")
+        Component(start_uc, "Start Message Use Case", "TypeScript Module", "Выбирает приветствие и отправляет его")
     }
 
     Boundary(adapters, "Adapters", "Module") {
-        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendMessage")
+        Component(telegram_client, "Telegram API Client", "TypeScript Module", "Вызовы Bot API: sendMessage")
     }
 }
 
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
+Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, start_uc, "команда /start, имя из профиля")
 Rel(start_uc, start_presenter, "текст приветствия (временная зависимость)")

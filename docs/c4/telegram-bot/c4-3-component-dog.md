@@ -10,20 +10,20 @@ title Component Diagram — Фото собаки (/dog)
 
 System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
 
-Container_Boundary(backend, "Bot Backend") {
+Container_Boundary(backend, "Telegram Webhook Function") {
     Boundary(presentation, "Presentation", "Module") {
-        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
-        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду /dog; слова после неё игнорирует")
-        Component(dog_presenter, "Get Dog Presenter", "JavaScript Module", "Формирует тексты ошибок: сервис фото недоступен, не удалось отправить фото")
+        Component(webhook_router, "Telegram Webhook Function", "Supabase Edge Function", "Проверяет секрет webhook (заголовок X-Telegram-Bot-Api-Secret-Token) и передаёт Update в message router; ошибки обработки не пробрасывает, чтобы Telegram не повторял запрос")
+        Component(message_router, "Telegram Message Router", "TypeScript Module", "Определяет команду /dog; слова после неё игнорирует")
+        Component(dog_presenter, "Get Dog Presenter", "TypeScript Module", "Формирует тексты ошибок: сервис фото недоступен, не удалось отправить фото")
     }
 
     Boundary(application, "Application", "Module") {
-        Component(dog_uc, "Get Dog Use Case", "JavaScript Module", "Получает адрес случайного фото и отправляет фото в чат; при ошибке сервиса или отправки выбирает текст ответа и отправляет его")
+        Component(dog_uc, "Get Dog Use Case", "TypeScript Module", "Получает адрес случайного фото и отправляет фото в чат; при ошибке сервиса или отправки выбирает текст ответа и отправляет его")
     }
 
     Boundary(adapters, "Adapters", "Module") {
-        Component(dog_client, "Dog API Client", "JavaScript Module", "Запрос адреса случайного фото собаки")
-        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendPhoto, sendMessage")
+        Component(dog_client, "Dog API Client", "TypeScript Module", "Запрос адреса случайного фото собаки")
+        Component(telegram_client, "Telegram API Client", "TypeScript Module", "Вызовы Bot API: sendPhoto, sendMessage")
     }
 }
 
@@ -33,7 +33,7 @@ Boundary(external_apis, "External APIs") {
 
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
+Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, dog_uc, "команда /dog")
 Rel(dog_uc, dog_presenter, "тексты ошибок (временная зависимость)")

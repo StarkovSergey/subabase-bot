@@ -10,20 +10,20 @@ title Component Diagram — Котик (/cat [текст])
 
 System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
 
-Container_Boundary(backend, "Bot Backend") {
+Container_Boundary(backend, "Telegram Webhook Function") {
     Boundary(presentation, "Presentation", "Module") {
-        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
-        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду /cat и передаёт необязательный текст после неё (слова через пробел) в use case")
-        Component(cat_presenter, "Get Cat Presenter", "JavaScript Module", "Формирует тексты ошибок: слишком длинный текст, текст не принят, сервис недоступен, не удалось отправить")
+        Component(webhook_router, "Telegram Webhook Function", "Supabase Edge Function", "Проверяет секрет webhook (заголовок X-Telegram-Bot-Api-Secret-Token) и передаёт Update в message router; ошибки обработки не пробрасывает, чтобы Telegram не повторял запрос")
+        Component(message_router, "Telegram Message Router", "TypeScript Module", "Определяет команду /cat и передаёт необязательный текст после неё (слова через пробел) в use case")
+        Component(cat_presenter, "Get Cat Presenter", "TypeScript Module", "Формирует тексты ошибок: слишком длинный текст, текст не принят, сервис недоступен, не удалось отправить")
     }
 
     Boundary(application, "Application", "Module") {
-        Component(cat_uc, "Get Cat Use Case", "JavaScript Module", "Валидирует длину текста (если он есть, не длиннее 30 символов), по наличию текста выбирает, какого котика запросить (с надписью или без), отправляет фото; при ошибке выбирает текст ответа и отправляет его")
+        Component(cat_uc, "Get Cat Use Case", "TypeScript Module", "Валидирует длину текста (если он есть, не длиннее 30 символов), по наличию текста выбирает, какого котика запросить (с надписью или без), отправляет фото; при ошибке выбирает текст ответа и отправляет его")
     }
 
     Boundary(adapters, "Adapters", "Module") {
-        Component(cataas_client, "CATAAS API Client", "JavaScript Module", "Два метода: адрес картинки со случайным котиком без надписи и с надписью; кодирует текст для адреса, ошибки приводит к кодам textRejected и serviceUnavailable")
-        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendPhoto, sendMessage")
+        Component(cataas_client, "CATAAS API Client", "TypeScript Module", "Два метода: адрес картинки со случайным котиком без надписи и с надписью; кодирует текст для адреса, ошибки приводит к кодам textRejected и serviceUnavailable")
+        Component(telegram_client, "Telegram API Client", "TypeScript Module", "Вызовы Bot API: sendPhoto, sendMessage")
     }
 }
 
@@ -33,7 +33,7 @@ Boundary(external_apis, "External APIs") {
 
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
+Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, cat_uc, "команда /cat, текст надписи (необязателен)")
 Rel(cat_uc, cat_presenter, "тексты ответов (временная зависимость)")

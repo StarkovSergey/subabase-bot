@@ -1,43 +1,41 @@
-# C4 Deployment — продакшен (Render)
+# C4 Deployment — продакшен (Supabase)
 
-Бот работает как Web Service на [render.com](https://render.com). Инфраструктура описана Blueprint-файлом [`render.yaml`](../../render.yaml). Соответствует контейнерной диаграмме [`c4-2-container.md`](c4-2-container.md).
+Бот работает как две Edge Functions в проекте [Supabase](https://supabase.com): `telegram-webhook` принимает апдейты, `set-webhook` регистрирует webhook в Telegram. Соответствует контейнерной диаграмме [`c4-2-container.md`](c4-2-container.md).
 
-Локальный вариант: [`c4-deployment-local.md`](c4-deployment-local.md).
+Локальный вариант: [`c4-deployment-local.md`](c4-deployment-local.md). Внешние API на этой диаграмме свёрнуты в один блок, а какие именно запросы к ним уходят — см. [`c4-2-container.md`](c4-2-container.md).
 
-- Код Render берёт из GitHub (ветка `main`) и сам деплоит: сборка `pnpm install --frozen-lockfile`, запуск `pnpm start`. На диаграмме репозиторий не показан: это процесс поставки, а не часть работающей системы.
-- HTTPS на публичном домене `*.onrender.com` терминирует Render, в контейнер трафик приходит по HTTP на порт `3000`.
-- Переменные окружения (`TELEGRAM_TOKEN`, `WEBHOOK_SECRET`, `WEATHER_API_KEY`, `THE_ONE_API_TOKEN`, `PUBLIC_URL`) задаются в Render Dashboard (`sync: false`), в Git их нет.
-- `PUBLIC_URL` = публичный URL сервиса; по нему бот при старте вызывает `setWebhook`.
+- Деплой выполняется вручную из корня репозитория: `supabase functions deploy telegram-webhook` и `supabase functions deploy set-webhook` (проект залинкован командой `supabase link`). Supabase CLI и `curl` на диаграмме показаны на машине разработчика: они не часть работающей системы, но именно через них код попадает в Supabase и регистрируется webhook.
+- HTTPS на домене `<project-ref>.supabase.co` терминирует Supabase, функции доступны по `https://<project-ref>.supabase.co/functions/v1/<имя-функции>`.
+- В `supabase/config.jsonc` у обеих функций `verify_jwt: false`: Telegram не присылает JWT. `telegram-webhook` защищён секретным заголовком `X-Telegram-Bot-Api-Secret-Token` (значение `WEBHOOK_SECRET`).
+- Секреты (`TELEGRAM_TOKEN`, `WEBHOOK_SECRET`, `WEATHER_API_KEY`, `THE_ONE_API_TOKEN`) задаются командой `supabase secrets set`, в Git их нет. `SUPABASE_URL` Supabase подставляет сам.
+- `PUBLIC_URL` не обязателен: по умолчанию берётся `SUPABASE_URL`. `set-webhook` собирает из него адрес `<PUBLIC_URL>/functions/v1/telegram-webhook` и вызывает `setWebhook`. Функцию нужно вызвать один раз после первого деплоя и повторно при смене адреса или `WEBHOOK_SECRET`. Она открыта (`auth: none`), но идемпотентна.
+- Процесса со стартовым хуком нет: webhook регистрируется не при старте, а только вызовом `set-webhook`.
 
 ```mermaid
 C4Deployment
-title Deployment Diagram — продакшен (Render)
+title Deployment Diagram — продакшен (Supabase)
 
-System_Ext(telegram, "Telegram", "Доставляет сообщения и принимает ответы бота")
-
-Deployment_Node(render, "Render", "Облачная платформа render.com, Blueprint render.yaml") {
-    Deployment_Node(web_service, "Web Service ai-fullstask-bot-lessons", "Node.js, plan free, ai-fullstask-bot-lessons.onrender.com") {
-        Container(backend, "Bot Backend", "Node.js, Hono", "pnpm start: node src/index.mjs, порт 3000; переменные окружения из Render Dashboard")
-    }
+Deployment_Node(dev_machine, "Компьютер разработчика", "Локальная машина") {
+    Container(curl, "curl", "HTTP-клиент", "Один раз вызывает set-webhook")
+    Container(cli, "Supabase CLI", "supabase", "functions deploy, secrets set")
 }
 
-Deployment_Node(external_apis, "Внешние API", "Публичные сервисы") {
-    System_Ext(frankfurter, "Frankfurter", "API курсов валют")
-    System_Ext(weatherapi, "WeatherAPI.com", "API текущей погоды")
-    System_Ext(jokeapi, "JokeAPI", "API шуток, без ключа")
-    System_Ext(dogceo, "Dog CEO", "API фото собак, без ключа")
-    System_Ext(theoneapi, "The One API", "API цитат, токен THE_ONE_API_TOKEN")
-    System_Ext(cataas, "CATAAS", "API картинок с котиками, без ключа")
+Deployment_Node(supabase, "Supabase", "Проект <project-ref>.supabase.co, Edge Functions (Deno)") {
+    Container(set_webhook, "set-webhook", "Edge Function, TypeScript", "/functions/v1/set-webhook, verify_jwt: false")
+    Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "/functions/v1/telegram-webhook, verify_jwt: false")
 }
 
-UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+Deployment_Node(external, "Внешние сервисы", "Публичные API") {
+    System_Ext(telegram, "Telegram", "Bot API: доставка сообщений и webhook")
+    System_Ext(external_apis, "Внешние API", "Frankfurter, WeatherAPI.com, JokeAPI, Dog CEO, The One API, CATAAS")
+}
 
-Rel(telegram, backend, "POST /telegram/webhook", "HTTPS")
-Rel(backend, telegram, "sendMessage, sendPhoto, setWebhook", "HTTPS / Bot API")
-Rel(backend, frankfurter, "GET /v2/rate/{from}/{to}", "HTTPS")
-Rel(backend, weatherapi, "GET /v1/current.json", "HTTPS")
-Rel(backend, jokeapi, "GET /joke/{category}?safe-mode, GET /categories", "HTTPS")
-Rel(backend, dogceo, "GET /breeds/image/random", "HTTPS")
-Rel(backend, theoneapi, "GET /v2/quotes/random/ (Bearer-токен)", "HTTPS")
-Rel(backend, cataas, "GET /cat?json=true, GET /cat/says/{text}?json=true", "HTTPS")
+UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
+
+Rel(curl, set_webhook, "POST", "HTTPS")
+Rel(cli, set_webhook, "functions deploy", "HTTPS")
+Rel(cli, webhook, "functions deploy", "HTTPS")
+Rel(set_webhook, telegram, "setWebhook", "Bot API")
+BiRel(telegram, webhook, "апдейты / ответы", "HTTPS")
+Rel(webhook, external_apis, "GET", "HTTPS")
 ```

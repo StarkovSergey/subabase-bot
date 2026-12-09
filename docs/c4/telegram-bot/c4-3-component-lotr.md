@@ -10,20 +10,20 @@ title Component Diagram — Цитата из фильма (/lotr)
 
 System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
 
-Container_Boundary(backend, "Bot Backend") {
+Container_Boundary(backend, "Telegram Webhook Function") {
     Boundary(presentation, "Presentation", "Module") {
-        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
-        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду /lotr; слова после неё игнорирует")
-        Component(lotr_presenter, "Get Lotr Quote Presenter", "JavaScript Module", "Формирует тексты ответов: цитата в кавычках, сервис цитат недоступен")
+        Component(webhook_router, "Telegram Webhook Function", "Supabase Edge Function", "Проверяет секрет webhook (заголовок X-Telegram-Bot-Api-Secret-Token) и передаёт Update в message router; ошибки обработки не пробрасывает, чтобы Telegram не повторял запрос")
+        Component(message_router, "Telegram Message Router", "TypeScript Module", "Определяет команду /lotr; слова после неё игнорирует")
+        Component(lotr_presenter, "Get Lotr Quote Presenter", "TypeScript Module", "Формирует тексты ответов: цитата в кавычках, сервис цитат недоступен")
     }
 
     Boundary(application, "Application", "Module") {
-        Component(lotr_uc, "Get Lotr Quote Use Case", "JavaScript Module", "Получает случайную цитату, выбирает ответ (цитата или сервис недоступен) и отправляет")
+        Component(lotr_uc, "Get Lotr Quote Use Case", "TypeScript Module", "Получает случайную цитату, выбирает ответ (цитата или сервис недоступен) и отправляет")
     }
 
     Boundary(adapters, "Adapters", "Module") {
-        Component(the_one_client, "The One API Client", "JavaScript Module", "Запрос случайной цитаты с Bearer-токеном из конфигурации; все сбои приводит к ошибке serviceUnavailable")
-        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendMessage")
+        Component(the_one_client, "The One API Client", "TypeScript Module", "Запрос случайной цитаты с Bearer-токеном из конфигурации; все сбои приводит к ошибке serviceUnavailable")
+        Component(telegram_client, "Telegram API Client", "TypeScript Module", "Вызовы Bot API: sendMessage")
     }
 }
 
@@ -33,7 +33,7 @@ Boundary(external_apis, "External APIs") {
 
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
+Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, lotr_uc, "команда /lotr")
 Rel(lotr_uc, lotr_presenter, "тексты ответов (временная зависимость)")

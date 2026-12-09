@@ -1,6 +1,6 @@
-# C4 Level 3 — Component (Bot Backend)
+# C4 Level 3 — Component (Telegram Webhook Function)
 
-Компоненты внутри единственного контейнера по трёхслойной архитектуре: presentation → application → adapters.
+Компоненты контейнера `telegram-webhook` (Supabase Edge Function, Deno) по трёхслойной архитектуре: presentation → application → adapters. Точка входа — `supabase/functions/telegram-webhook/index.ts`, остальной код лежит в `supabase/src`. Адаптеры и конфигурация (`supabase/src/config.ts`) общие с функцией `set-webhook` (см. [контейнерную диаграмму](../c4-2-container.md)); её в этой диаграмме нет, потому что она вызывает только `setWebhook` Telegram API Client.
 
 Диаграммы по отдельным use case:
 
@@ -17,44 +17,43 @@
 
 ```mermaid
 C4Component
-title Component Diagram — Bot Backend
+title Component Diagram — Telegram Webhook Function
 
 System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
 
-Container_Boundary(backend, "Bot Backend") {
+Container_Boundary(backend, "Telegram Webhook Function") {
     Boundary(presentation, "Presentation", "Module") {
-        Component(http_app, "Http App", "Hono App", "Корневое HTTP-приложение: GET /health, монтирует webhook-роуты и обрабатывает 404")
-        Component(webhook_router, "Telegram Webhook Router", "Hono Router", "Проверяет секрет webhook и передаёт Update в message router")
-        Component(message_router, "Telegram Message Router", "JavaScript Module", "Определяет команду по тексту сообщения и направляет в use case")
-        Component(start_presenter, "Start Presenter", "JavaScript Module", "Формирует текст приветствия")
-        Component(convert_presenter, "Convert Currency Presenter", "JavaScript Module", "Формирует тексты ответов конвертации и форматирует числа")
-        Component(weather_presenter, "Get Weather Presenter", "JavaScript Module", "Формирует тексты ответов о погоде")
-        Component(joke_presenter, "Get Joke Presenter", "JavaScript Module", "Формирует тексты ответов с шуткой")
-        Component(dog_presenter, "Get Dog Presenter", "JavaScript Module", "Формирует тексты ошибок: сервис фото недоступен, не удалось отправить фото")
-        Component(lotr_presenter, "Get Lotr Quote Presenter", "JavaScript Module", "Формирует тексты ответов: цитата в кавычках, сервис цитат недоступен")
-        Component(cat_presenter, "Get Cat Presenter", "JavaScript Module", "Формирует тексты ошибок: слишком длинный текст, текст не принят, сервис недоступен, не удалось отправить")
-        Component(help_presenter, "Default Help Presenter", "JavaScript Module", "Формирует текст со списком команд")
+        Component(webhook_router, "Telegram Webhook Function", "Supabase Edge Function", "Проверяет секрет webhook (заголовок X-Telegram-Bot-Api-Secret-Token) и передаёт Update в message router; ошибки обработки не пробрасывает, чтобы Telegram не повторял запрос")
+        Component(message_router, "Telegram Message Router", "TypeScript Module", "Определяет команду по тексту сообщения и направляет в use case")
+        Component(start_presenter, "Start Presenter", "TypeScript Module", "Формирует текст приветствия")
+        Component(convert_presenter, "Convert Currency Presenter", "TypeScript Module", "Формирует тексты ответов конвертации и форматирует числа")
+        Component(weather_presenter, "Get Weather Presenter", "TypeScript Module", "Формирует тексты ответов о погоде")
+        Component(joke_presenter, "Get Joke Presenter", "TypeScript Module", "Формирует тексты ответов с шуткой")
+        Component(dog_presenter, "Get Dog Presenter", "TypeScript Module", "Формирует тексты ошибок: сервис фото недоступен, не удалось отправить фото")
+        Component(lotr_presenter, "Get Lotr Quote Presenter", "TypeScript Module", "Формирует тексты ответов: цитата в кавычках, сервис цитат недоступен")
+        Component(cat_presenter, "Get Cat Presenter", "TypeScript Module", "Формирует тексты ошибок: слишком длинный текст, текст не принят, сервис недоступен, не удалось отправить")
+        Component(help_presenter, "Default Help Presenter", "TypeScript Module", "Формирует текст со списком команд")
     }
 
     Boundary(application, "Application", "Module") {
-        Component(start_uc, "Start Message Use Case", "JavaScript Module", "Выбирает приветствие и отправляет его")
-        Component(convert_uc, "Convert Currency Use Case", "JavaScript Module", "Валидирует /convert, считает сумму по курсу, выбирает ответ и отправляет")
-        Component(weather_uc, "Get Weather Use Case", "JavaScript Module", "Валидирует /weather, получает погоду, выбирает ответ и отправляет")
-        Component(joke_uc, "Get Joke Use Case", "JavaScript Module", "Валидирует /joke, получает шутку (или список категорий без Dark, если шуток нет), выбирает ответ и отправляет")
-        Component(dog_uc, "Get Dog Use Case", "JavaScript Module", "Получает адрес случайного фото, отправляет фото в чат; при ошибке сервиса или отправки выбирает текст ответа и отправляет его")
-        Component(lotr_uc, "Get Lotr Quote Use Case", "JavaScript Module", "Получает случайную цитату, выбирает ответ (цитата или сервис недоступен) и отправляет")
-        Component(cat_uc, "Get Cat Use Case", "JavaScript Module", "Валидирует длину текста /cat (если он есть, не длиннее 30 символов), получает адрес картинки (с надписью или без), отправляет фото; при ошибке выбирает текст ответа и отправляет его")
-        Component(default_uc, "Default Help Use Case", "JavaScript Module", "Выбирает подсказку со списком команд и отправляет её")
+        Component(start_uc, "Start Message Use Case", "TypeScript Module", "Выбирает приветствие и отправляет его")
+        Component(convert_uc, "Convert Currency Use Case", "TypeScript Module", "Валидирует /convert, считает сумму по курсу, выбирает ответ и отправляет")
+        Component(weather_uc, "Get Weather Use Case", "TypeScript Module", "Валидирует /weather, получает погоду, выбирает ответ и отправляет")
+        Component(joke_uc, "Get Joke Use Case", "TypeScript Module", "Валидирует /joke, получает шутку (или список категорий без Dark, если шуток нет), выбирает ответ и отправляет")
+        Component(dog_uc, "Get Dog Use Case", "TypeScript Module", "Получает адрес случайного фото, отправляет фото в чат; при ошибке сервиса или отправки выбирает текст ответа и отправляет его")
+        Component(lotr_uc, "Get Lotr Quote Use Case", "TypeScript Module", "Получает случайную цитату, выбирает ответ (цитата или сервис недоступен) и отправляет")
+        Component(cat_uc, "Get Cat Use Case", "TypeScript Module", "Валидирует длину текста /cat (если он есть, не длиннее 30 символов), получает адрес картинки (с надписью или без), отправляет фото; при ошибке выбирает текст ответа и отправляет его")
+        Component(default_uc, "Default Help Use Case", "TypeScript Module", "Выбирает подсказку со списком команд и отправляет её")
     }
 
     Boundary(adapters, "Adapters", "Module") {
-        Component(telegram_client, "Telegram API Client", "JavaScript Module", "Вызовы Bot API: sendMessage, sendPhoto, setWebhook")
-        Component(frankfurter_client, "Frankfurter API Client", "JavaScript Module", "Запрос курса одной валюты к другой")
-        Component(weather_client, "Weather API Client", "JavaScript Module", "Запрос текущей погоды по городу")
-        Component(joke_client, "Joke API Client", "JavaScript Module", "Запрос случайной безопасной шутки, при желании из категории, и списка категорий")
-        Component(dog_client, "Dog API Client", "JavaScript Module", "Запрос адреса случайного фото собаки")
-        Component(the_one_client, "The One API Client", "JavaScript Module", "Запрос случайной цитаты с Bearer-токеном из конфигурации")
-        Component(cataas_client, "CATAAS API Client", "JavaScript Module", "Два метода: адрес картинки со случайным котиком без надписи и с надписью")
+        Component(telegram_client, "Telegram API Client", "TypeScript Module", "Вызовы Bot API: sendMessage, sendPhoto, setWebhook")
+        Component(frankfurter_client, "Frankfurter API Client", "TypeScript Module", "Запрос курса одной валюты к другой")
+        Component(weather_client, "Weather API Client", "TypeScript Module", "Запрос текущей погоды по городу")
+        Component(joke_client, "Joke API Client", "TypeScript Module", "Запрос случайной безопасной шутки, при желании из категории, и списка категорий")
+        Component(dog_client, "Dog API Client", "TypeScript Module", "Запрос адреса случайного фото собаки")
+        Component(the_one_client, "The One API Client", "TypeScript Module", "Запрос случайной цитаты с Bearer-токеном из конфигурации")
+        Component(cataas_client, "CATAAS API Client", "TypeScript Module", "Два метода: адрес картинки со случайным котиком без надписи и с надписью")
     }
 }
 
@@ -69,8 +68,7 @@ Boundary(external_apis, "External APIs") {
 
 UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
 
-Rel(telegram, webhook_router, "POST /telegram/webhook", "HTTPS")
-Rel(http_app, webhook_router, "монтирует /telegram")
+Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, start_uc, "команда /start")
 Rel(message_router, convert_uc, "команда /convert")

@@ -1,52 +1,42 @@
 # C4 Deployment — локальная разработка
 
-Бот запускается на машине разработчика. Telegram не может достучаться до `localhost`, поэтому наружу webhook пробрасывается через Cloudflare Quick Tunnel (`cloudflared`).
+Функции запускаются на машине разработчика локальным Supabase-стеком. Telegram не может достучаться до `localhost`, поэтому наружу порт Edge Functions пробрасывается через Cloudflare Quick Tunnel (`cloudflared`).
 
-Продакшен-вариант: [`c4-deployment-prod.md`](c4-deployment-prod.md). Контейнерная диаграмма: [`c4-2-container.md`](c4-2-container.md).
+Продакшен-вариант: [`c4-deployment-prod.md`](c4-deployment-prod.md). Контейнерная диаграмма: [`c4-2-container.md`](c4-2-container.md). Внешние API на диаграмме свёрнуты в один блок, детали запросов — в контейнерной диаграмме.
 
-- Бот: `pnpm dev` = `node --env-file .env --env-file .env.local --watch src/index.mjs`, слушает `http://localhost:3000`.
-- Туннель: `pnpm tunnel` = `cloudflared tunnel --url http://localhost:3000`, выдаёт публичный URL вида `*.trycloudflare.com`.
-- Конфигурация — файлы `.env` (секреты) и `.env.local` (`PUBLIC_URL` с текущим URL туннеля). Оба в `.gitignore`, шаблон — `.env.example`.
-- URL туннеля меняется при каждом запуске `cloudflared`: после этого обнови `PUBLIC_URL` в `.env.local`, бот заново вызовет `setWebhook` при старте.
+- Локальный стек Supabase крутится в Docker: нужен запущенный Docker (Docker Desktop или Docker Engine). `supabase start` поднимает контейнеры сервисов Supabase, в том числе API-шлюз Kong (`http://127.0.0.1:54321`, порт из `supabase/config.jsonc`) и Edge Runtime, который исполняет функции. На диаграмме он показан блоком «Docker: локальный Supabase», внутри него обе Edge Functions; запрос к ним идёт через Kong по `/functions/v1/<имя-функции>`.
+- Запуск функций: `supabase functions serve --env-file .env`. Код из `supabase/` монтируется в контейнер Edge Runtime, изменения подхватываются без перезапуска стека.
+- Туннель: `cloudflared tunnel --url http://127.0.0.1:54321`, выдаёт публичный URL вида `*.trycloudflare.com`.
+- Конфигурация — файл `.env` (секреты и `PUBLIC_URL` с текущим URL туннеля), в `.gitignore`. Без `PUBLIC_URL` `config.ts` возьмёт локальный `SUPABASE_URL`, который Telegram недоступен.
+- URL туннеля меняется при каждом запуске `cloudflared`: после этого обнови `PUBLIC_URL`, перезапусти `functions serve` и снова вызови `curl -X POST http://127.0.0.1:54321/functions/v1/set-webhook`. Автоматической регистрации при старте больше нет.
 
 ```mermaid
 C4Deployment
 title Deployment Diagram — локальная разработка
 
-System_Ext(telegram, "Telegram", "Доставляет сообщения и принимает ответы бота")
-
-Deployment_Node(cloudflare, "Cloudflare", "Quick Tunnel, *.trycloudflare.com") {
-    Container(tunnel_edge, "Публичный эндпоинт туннеля", "Cloudflare Edge", "Принимает HTTPS-запросы на публичный URL и передаёт их в туннель")
+Deployment_Node(internet, "Интернет", "Публичная сеть") {
+    System_Ext(tunnel_edge, "Cloudflare Quick Tunnel", "*.trycloudflare.com: принимает HTTPS на публичный URL и передаёт в туннель")
+    System_Ext(telegram, "Telegram", "Bot API: доставка сообщений и webhook")
 }
 
 Deployment_Node(dev_machine, "Компьютер разработчика", "Локальная машина") {
-    Deployment_Node(tunnel_process, "cloudflared", "pnpm tunnel") {
-        Container(tunnel_client, "Cloudflare Tunnel Client", "cloudflared", "Пробрасывает трафик туннеля на http://localhost:3000")
-    }
-    Deployment_Node(node_process, "Node.js", "pnpm dev: node --watch, .env и .env.local") {
-        Container(backend, "Bot Backend", "Node.js, Hono", "Слушает http://localhost:3000; конфигурация из .env и .env.local")
+    Container(tunnel_client, "cloudflared", "cloudflared tunnel --url http://127.0.0.1:54321", "Пробрасывает трафик туннеля на локальный API-шлюз Supabase")
+    Deployment_Node(docker, "Docker: локальный Supabase", "supabase start, supabase functions serve") {
+        Container(set_webhook, "set-webhook", "Edge Function, TypeScript", "/functions/v1/set-webhook; вызывается вручную через curl")
+        Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "/functions/v1/telegram-webhook")
     }
 }
 
 Deployment_Node(external_apis, "Внешние API", "Публичные сервисы") {
-    System_Ext(frankfurter, "Frankfurter", "API курсов валют")
-    System_Ext(weatherapi, "WeatherAPI.com", "API текущей погоды")
-    System_Ext(jokeapi, "JokeAPI", "API шуток, без ключа")
-    System_Ext(dogceo, "Dog CEO", "API фото собак, без ключа")
-    System_Ext(theoneapi, "The One API", "API цитат, токен THE_ONE_API_TOKEN из .env")
-    System_Ext(cataas, "CATAAS", "API картинок с котиками, без ключа")
+    System_Ext(apis, "Внешние API", "Frankfurter, WeatherAPI.com, JokeAPI, Dog CEO, The One API, CATAAS")
 }
 
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
-Rel(telegram, tunnel_edge, "POST /telegram/webhook", "HTTPS")
-Rel(tunnel_edge, tunnel_client, "Передаёт запросы", "Cloudflare Tunnel")
-Rel(tunnel_client, backend, "Проксирует на localhost:3000", "HTTP")
-Rel(backend, telegram, "sendMessage, sendPhoto, setWebhook", "HTTPS / Bot API")
-Rel(backend, frankfurter, "GET /v2/rate/{from}/{to}", "HTTPS")
-Rel(backend, weatherapi, "GET /v1/current.json", "HTTPS")
-Rel(backend, jokeapi, "GET /joke/{category}?safe-mode, GET /categories", "HTTPS")
-Rel(backend, dogceo, "GET /breeds/image/random", "HTTPS")
-Rel(backend, theoneapi, "GET /v2/quotes/random/ (Bearer-токен)", "HTTPS")
-Rel(backend, cataas, "GET /cat?json=true, GET /cat/says/{text}?json=true", "HTTPS")
+Rel(telegram, tunnel_edge, "POST update", "HTTPS")
+Rel(tunnel_edge, tunnel_client, "Туннель", "Cloudflare Tunnel")
+Rel(tunnel_client, webhook, "Проксирует", "HTTP")
+Rel(webhook, telegram, "sendMessage, sendPhoto", "Bot API")
+Rel(set_webhook, telegram, "setWebhook", "Bot API")
+Rel(webhook, apis, "GET", "HTTPS")
 ```
