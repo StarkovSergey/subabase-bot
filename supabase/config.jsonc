@@ -496,15 +496,6 @@
     }
   },
   "functions": {
-    "echo": {
-      "enabled": true,
-      "verify_jwt": false,
-      "import_map": "./functions/echo/deno.json",
-      "entrypoint": "./functions/echo/index.ts"
-    },
-    "ping-pong": {
-      "verify_jwt": false,
-    },
     "telegram-webhook": {
       "enabled": true,
       "verify_jwt": false
