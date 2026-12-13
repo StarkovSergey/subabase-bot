@@ -503,6 +503,10 @@
     "set-webhook": {
       "enabled": true,
       "verify_jwt": false
+    },
+    "health": {
+      "enabled": true,
+      "verify_jwt": false
     }
   }
 }
