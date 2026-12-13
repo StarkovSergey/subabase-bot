@@ -2,7 +2,7 @@
   "tasks": {
     "dev:start": {
       "description": "Full launch, safe to repeat: reuses a running tunnel, restarts the stack only when needed, registers the webhook only for a new tunnel address (flags: --restart, --no-webhook)",
-      "command": "deno run --allow-run=deno,sh,pgrep --allow-read=supabase/functions/.env.local,supabase/.temp --allow-write=supabase/functions/.env.local,supabase/.temp --allow-net=127.0.0.1 scripts/dev.ts"
+      "command": "deno run --allow-run=deno,sh,pgrep,cloudflared --allow-read=supabase/functions/.env.local,supabase/.temp --allow-write=supabase/functions/.env.local,supabase/.temp --allow-net=127.0.0.1 --allow-env scripts/dev.ts"
     },
     "dev:up": {
       "description": "Start the minimal local Supabase stack (db, kong, edge runtime, studio, logs); env comes from supabase/functions/.env.local",
