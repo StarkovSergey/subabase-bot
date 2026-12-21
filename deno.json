@@ -6,7 +6,7 @@
     },
     "dev:up": {
       "description": "Start the minimal local Supabase stack (db, kong, edge runtime, studio, logs); env comes from supabase/functions/.env.local",
-      "command": "ln -sfn .env.local supabase/functions/.env && supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,supavisor"
+      "command": "ln -sfn .env.local supabase/functions/.env && supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,supavisor"
     },
     "dev:stack:down": {
       "description": "Stop only the local stack, keep data volumes (dev:start uses this one to restart the stack without losing the tunnel)",
