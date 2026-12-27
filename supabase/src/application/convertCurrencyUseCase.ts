@@ -1,6 +1,6 @@
 import { isApiError } from '../adapters/apiError.ts'
 import { frankfurterApiClient, type UnknownCurrencyErrorDetails } from '../adapters/frankfurterApiClient.ts'
-import { telegramApiClient } from '../adapters/telegramApiClient.ts'
+import { replyWithText } from './replyInChat.ts'
 // Временная зависимость application → presentation, см. AGENTS.md («Переходный этап»)
 import { convertCurrencyPresenter } from '../presentation/presenters/convertCurrencyPresenter.ts'
 
@@ -54,7 +54,7 @@ export const convertCurrencyUseCase = {
     const request = parseRequest({ amount: rawAmount, fromCurrency: rawFromCurrency, toCurrency: rawToCurrency })
 
     if (!request) {
-      await telegramApiClient.sendMessage(chatId, convertCurrencyPresenter.invalidRequest())
+      await replyWithText(chatId, convertCurrencyPresenter.invalidRequest())
       return
     }
 
@@ -71,15 +71,15 @@ export const convertCurrencyUseCase = {
         date,
       })
 
-      await telegramApiClient.sendMessage(chatId, reply)
+      await replyWithText(chatId, reply)
     } catch (error) {
       if (isApiError<'unknownCurrency', UnknownCurrencyErrorDetails>(error, 'unknownCurrency')) {
         const currency = error.currency ?? `${fromCurrency}/${toCurrency}`
-        await telegramApiClient.sendMessage(chatId, convertCurrencyPresenter.unknownCurrency(currency))
+        await replyWithText(chatId, convertCurrencyPresenter.unknownCurrency(currency))
         return
       }
 
-      await telegramApiClient.sendMessage(chatId, convertCurrencyPresenter.ratesUnavailable())
+      await replyWithText(chatId, convertCurrencyPresenter.ratesUnavailable())
     }
   },
 }

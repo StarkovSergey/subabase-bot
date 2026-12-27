@@ -1,4 +1,4 @@
-import { telegramApiClient } from '../adapters/telegramApiClient.ts'
+import { replyWithText } from './replyInChat.ts'
 // Временная зависимость application → presentation, см. AGENTS.md («Переходный этап»)
 import { startPresenter } from '../presentation/presenters/startPresenter.ts'
 
@@ -9,6 +9,6 @@ type StartMessageInput = {
 
 export const startMessageUseCase = {
   async execute({ chatId, firstName }: StartMessageInput): Promise<void> {
-    await telegramApiClient.sendMessage(chatId, startPresenter.greeting({ firstName }))
+    await replyWithText(chatId, startPresenter.greeting({ firstName }))
   },
 }

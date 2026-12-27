@@ -1,5 +1,5 @@
 import { dogApiClient } from '../adapters/dogApiClient.ts'
-import { telegramApiClient } from '../adapters/telegramApiClient.ts'
+import { replyWithPhoto, replyWithText } from './replyInChat.ts'
 // Временная зависимость application → presentation, см. AGENTS.md («Переходный этап»)
 import { getDogPresenter } from '../presentation/presenters/getDogPresenter.ts'
 
@@ -14,14 +14,14 @@ export const getDogUseCase = {
     try {
       photoUrl = await dogApiClient.getRandomPhotoUrl()
     } catch {
-      await telegramApiClient.sendMessage(chatId, getDogPresenter.dogUnavailable())
+      await replyWithText(chatId, getDogPresenter.dogUnavailable())
       return
     }
 
     try {
-      await telegramApiClient.sendPhoto(chatId, photoUrl)
+      await replyWithPhoto(chatId, photoUrl)
     } catch {
-      await telegramApiClient.sendMessage(chatId, getDogPresenter.photoSendFailed())
+      await replyWithText(chatId, getDogPresenter.photoSendFailed())
     }
   },
 }

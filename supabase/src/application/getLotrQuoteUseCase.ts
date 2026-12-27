@@ -1,5 +1,5 @@
-import { telegramApiClient } from '../adapters/telegramApiClient.ts'
 import { theOneApiClient } from '../adapters/theOneApiClient.ts'
+import { replyWithText } from './replyInChat.ts'
 // Временная зависимость application → presentation, см. AGENTS.md («Переходный этап»)
 import { getLotrQuotePresenter } from '../presentation/presenters/getLotrQuotePresenter.ts'
 
@@ -12,9 +12,9 @@ export const getLotrQuoteUseCase = {
     try {
       const quote = await theOneApiClient.getRandomQuote()
 
-      await telegramApiClient.sendMessage(chatId, getLotrQuotePresenter.quote(quote))
+      await replyWithText(chatId, getLotrQuotePresenter.quote(quote))
     } catch {
-      await telegramApiClient.sendMessage(chatId, getLotrQuotePresenter.quoteUnavailable())
+      await replyWithText(chatId, getLotrQuotePresenter.quoteUnavailable())
     }
   },
 }

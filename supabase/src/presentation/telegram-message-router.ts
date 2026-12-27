@@ -7,6 +7,7 @@ import { getLotrQuoteUseCase } from '../application/getLotrQuoteUseCase.ts'
 import { getWeatherUseCase } from '../application/getWeatherUseCase.ts'
 import { startMessageUseCase } from '../application/startMessageUseCase.ts'
 import type { TelegramUpdate } from '../adapters/telegramApiClient.ts'
+import { rememberUserMessage } from '../application/messageLog.ts'
 
 export const telegramMessageRouter = {
   async handleUpdate(update: TelegramUpdate): Promise<void> {
@@ -19,6 +20,14 @@ export const telegramMessageRouter = {
     const chatId = message.chat?.id
 
     if (chatId === undefined || chatId === null) {
+      return
+    }
+
+    // FR-1.3: входящее текстовое сообщение запоминается до ответа
+    const rememberResult = await rememberUserMessage(message)
+
+    // Повторная доставка того же сообщения Telegram: в журнале оно уже есть, второй раз не отвечаем
+    if (rememberResult === 'duplicate') {
       return
     }
 

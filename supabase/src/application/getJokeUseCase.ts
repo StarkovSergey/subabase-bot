@@ -1,6 +1,6 @@
 import { isApiError } from '../adapters/apiError.ts'
 import { jokeApiClient } from '../adapters/jokeApiClient.ts'
-import { telegramApiClient } from '../adapters/telegramApiClient.ts'
+import { replyWithText } from './replyInChat.ts'
 // Временная зависимость application → presentation, см. AGENTS.md («Переходный этап»)
 import { getJokePresenter } from '../presentation/presenters/getJokePresenter.ts'
 
@@ -13,23 +13,23 @@ type GetJokeInput = {
 export const getJokeUseCase = {
   async execute({ chatId, category, extraArguments = [] }: GetJokeInput): Promise<void> {
     if (extraArguments.length > 0) {
-      await telegramApiClient.sendMessage(chatId, getJokePresenter.invalidRequest())
+      await replyWithText(chatId, getJokePresenter.invalidRequest())
       return
     }
 
     try {
       const joke = await jokeApiClient.getJoke(category)
 
-      await telegramApiClient.sendMessage(chatId, getJokePresenter.joke(joke))
+      await replyWithText(chatId, getJokePresenter.joke(joke))
     } catch (error) {
       if (isApiError(error, 'categoryNotFound')) {
         const categories = await getCategoriesOrNull()
 
-        await telegramApiClient.sendMessage(chatId, getJokePresenter.categoryNotFound({ category, categories }))
+        await replyWithText(chatId, getJokePresenter.categoryNotFound({ category, categories }))
         return
       }
 
-      await telegramApiClient.sendMessage(chatId, getJokePresenter.jokeUnavailable())
+      await replyWithText(chatId, getJokePresenter.jokeUnavailable())
     }
   },
 }

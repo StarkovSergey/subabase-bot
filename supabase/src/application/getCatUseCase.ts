@@ -1,6 +1,6 @@
 import { isApiError } from '../adapters/apiError.ts'
 import { cataasApiClient } from '../adapters/cataasApiClient.ts'
-import { telegramApiClient } from '../adapters/telegramApiClient.ts'
+import { replyWithPhoto, replyWithText } from './replyInChat.ts'
 // Временная зависимость application → presentation, см. AGENTS.md («Переходный этап»)
 import { getCatPresenter } from '../presentation/presenters/getCatPresenter.ts'
 
@@ -21,7 +21,7 @@ export const getCatUseCase = {
 
     // Считаем символы, а не UTF-16 единицы, чтобы эмодзи не считались за два
     if ([...catText].length > MAX_TEXT_LENGTH) {
-      await telegramApiClient.sendMessage(chatId, getCatPresenter.textTooLong({ maxLength: MAX_TEXT_LENGTH }))
+      await replyWithText(chatId, getCatPresenter.textTooLong({ maxLength: MAX_TEXT_LENGTH }))
       return
     }
 
@@ -36,14 +36,14 @@ export const getCatUseCase = {
         ? getCatPresenter.textRejected()
         : getCatPresenter.catUnavailable()
 
-      await telegramApiClient.sendMessage(chatId, message)
+      await replyWithText(chatId, message)
       return
     }
 
     try {
-      await telegramApiClient.sendPhoto(chatId, photoUrl)
+      await replyWithPhoto(chatId, photoUrl)
     } catch {
-      await telegramApiClient.sendMessage(chatId, getCatPresenter.photoSendFailed())
+      await replyWithText(chatId, getCatPresenter.photoSendFailed())
     }
   },
 }
