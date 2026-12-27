@@ -19,6 +19,8 @@ Container_Boundary(backend, "Telegram Webhook Function") {
 
     Boundary(application, "Application", "Module") {
         Component(default_uc, "Default Help Use Case", "TypeScript Module", "Выбирает подсказку со списком команд и отправляет её")
+        Component(reply_in_chat, "Reply In Chat", "TypeScript Module", "Отправляет ответ и запоминает его")
+        Component(message_log, "Message Log", "TypeScript Module", "Сохраняет входящие и ответы бота")
     }
 
     Boundary(adapters, "Adapters", "Module") {
@@ -26,12 +28,18 @@ Container_Boundary(backend, "Telegram Webhook Function") {
     }
 }
 
+ContainerDb(db, "База данных", "Supabase Postgres", "users, messages")
+
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
 Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, default_uc, "прочие сообщения")
 Rel(default_uc, help_presenter, "текст подсказки (временная зависимость)")
-Rel(default_uc, telegram_client, "sendMessage")
+Rel(message_router, message_log, "запомнить входящее (до ответа)")
+Rel(default_uc, reply_in_chat, "replyWithText")
+Rel(reply_in_chat, telegram_client, "sendMessage")
+Rel(reply_in_chat, message_log, "запомнить ответ бота")
+Rel(message_log, db, "через адаптеры, см. общую диаграмму")
 Rel(telegram_client, telegram, "Bot API", "HTTPS")
 ```

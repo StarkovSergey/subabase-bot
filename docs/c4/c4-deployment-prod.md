@@ -1,28 +1,43 @@
-# C4 Deployment — продакшен (Supabase)
+# C4 Deployment — продакшен
 
-Бот работает как две Edge Functions в проекте [Supabase](https://supabase.com): `telegram-webhook` принимает апдейты, `set-webhook` регистрирует webhook в Telegram. Соответствует контейнерной диаграмме [`c4-2-container.md`](c4-2-container.md).
+Бэкенд работает в проекте [Supabase](https://supabase.com) (Edge Functions и Postgres), админка — на [Render](https://render.com) как Static Site. Контейнеры описаны в [`c4-2-container.md`](c4-2-container.md), локальный вариант — в [`c4-deployment-local.md`](c4-deployment-local.md).
 
-Локальный вариант: [`c4-deployment-local.md`](c4-deployment-local.md). Внешние API на этой диаграмме свёрнуты в один блок, а какие именно запросы к ним уходят — см. [`c4-2-container.md`](c4-2-container.md).
-
-- Деплой выполняется вручную из корня репозитория: `supabase functions deploy telegram-webhook` и `supabase functions deploy set-webhook` (проект залинкован командой `supabase link`). Supabase CLI и `curl` на диаграмме показаны на машине разработчика: они не часть работающей системы, но именно через них код попадает в Supabase и регистрируется webhook.
-- HTTPS на домене `<project-ref>.supabase.co` терминирует Supabase, функции доступны по `https://<project-ref>.supabase.co/functions/v1/<имя-функции>`.
-- В `supabase/config.jsonc` у обеих функций `verify_jwt: false`: Telegram не присылает JWT. `telegram-webhook` защищён секретным заголовком `X-Telegram-Bot-Api-Secret-Token` (значение `WEBHOOK_SECRET`).
-- Секреты (`TELEGRAM_TOKEN`, `WEBHOOK_SECRET`, `WEATHER_API_KEY`, `THE_ONE_API_TOKEN`) задаются командой `supabase secrets set`, в Git их нет. `SUPABASE_URL` Supabase подставляет сам.
-- `PUBLIC_URL` не обязателен: по умолчанию берётся `SUPABASE_URL`. `set-webhook` собирает из него адрес `<PUBLIC_URL>/functions/v1/telegram-webhook` и вызывает `setWebhook`. Функцию нужно вызвать один раз после первого деплоя и повторно при смене адреса или `WEBHOOK_SECRET`. Она открыта (`auth: none`), но идемпотентна.
-- Процесса со стартовым хуком нет: webhook регистрируется не при старте, а только вызовом `set-webhook`.
+- **Бэкенд** деплоится вручную из корня репозитория: `supabase db push --remote` (без `--remote` обновится только локальная база), затем `supabase functions deploy`.
+- **Админка** настроена через `render.yaml` в её репозитории: Render собирает ветку `week4` после каждого коммита. Адрес функций задаётся переменной `VITE_API_URL` в панели Render и подставляется при сборке.
+- **Доступ.** У всех функций `verify_jwt: false`. `telegram-webhook` защищён заголовком `X-Telegram-Bot-Api-Secret-Token`. Админские функции открыты: переписку увидит любой, кто знает адрес.
+- **Секреты** (`TELEGRAM_TOKEN`, `WEBHOOK_SECRET`, `WEATHER_API_KEY`, `THE_ONE_API_TOKEN`) задаются командой `supabase secrets set`. `SUPABASE_URL` и ключ `service_role` Supabase подставляет сам.
+- **Webhook** регистрируется только вызовом `set-webhook`: после первого деплоя, смены `WEBHOOK_SECRET` или локального запуска.
 
 ```mermaid
 C4Deployment
-title Deployment Diagram — продакшен (Supabase)
+title Deployment Diagram — продакшен
 
 Deployment_Node(dev_machine, "Компьютер разработчика", "Локальная машина") {
-    Container(curl, "curl", "HTTP-клиент", "Один раз вызывает set-webhook")
-    Container(cli, "Supabase CLI", "supabase", "functions deploy, secrets set")
+    Container(cli, "Supabase CLI", "supabase", "db push --remote, functions deploy, secrets set")
+    Container(curl, "curl", "HTTP-клиент", "Вызывает set-webhook")
 }
 
-Deployment_Node(supabase, "Supabase", "Проект <project-ref>.supabase.co, Edge Functions (Deno)") {
-    Container(set_webhook, "set-webhook", "Edge Function, TypeScript", "/functions/v1/set-webhook, verify_jwt: false")
-    Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "/functions/v1/telegram-webhook, verify_jwt: false")
+Deployment_Node(browser, "Компьютер владельца", "Браузер") {
+    Container(admin_app, "Админка", "React SPA", "Выполняется в браузере")
+}
+
+Deployment_Node(render, "Render", "Static Site") {
+    Container(static_site, "bot-admin-frontend", "HTML, JS, CSS", "Собранное приложение из dist/")
+}
+
+Deployment_Node(github, "GitHub", "Репозиторий админки") {
+    Container(repo, "bot-admin-frontend", "Git, ветка week4", "Исходники и render.yaml")
+}
+
+Deployment_Node(supabase, "Supabase", "Проект <project-ref>.supabase.co") {
+    Deployment_Node(edge, "Edge Functions", "Deno") {
+        Container(webhook, "telegram-webhook", "Edge Function", "Бот")
+        Container(set_webhook, "set-webhook", "Edge Function", "Регистрация webhook")
+        Container(admin_dialogs, "admin-dialogs", "Edge Function", "Список диалогов")
+        Container(admin_messages, "admin-messages", "Edge Function", "Страницы сообщений")
+        Container(health, "health", "Edge Function", "Проверка деплоя")
+    }
+    ContainerDb(db, "Postgres", "Supabase", "users, messages, admin_dialogs")
 }
 
 Deployment_Node(external, "Внешние сервисы", "Публичные API") {
@@ -30,12 +45,19 @@ Deployment_Node(external, "Внешние сервисы", "Публичные A
     System_Ext(external_apis, "Внешние API", "Frankfurter, WeatherAPI.com, JokeAPI, Dog CEO, The One API, CATAAS")
 }
 
-UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
+UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="2")
 
+Rel(cli, webhook, "functions deploy (все функции)", "HTTPS")
+Rel(cli, db, "db push --remote", "Миграции")
 Rel(curl, set_webhook, "POST", "HTTPS")
-Rel(cli, set_webhook, "functions deploy", "HTTPS")
-Rel(cli, webhook, "functions deploy", "HTTPS")
-Rel(set_webhook, telegram, "setWebhook", "Bot API")
+Rel(repo, static_site, "Сборка и деплой после коммита")
+Rel(static_site, admin_app, "Отдаёт статику", "HTTPS")
+Rel(admin_app, admin_dialogs, "GET", "HTTPS")
+Rel(admin_app, admin_messages, "GET", "HTTPS")
+Rel(admin_dialogs, db, "Читает")
+Rel(admin_messages, db, "Читает")
+Rel(webhook, db, "Пишет журнал")
 BiRel(telegram, webhook, "апдейты / ответы", "HTTPS")
+Rel(set_webhook, telegram, "setWebhook", "Bot API")
 Rel(webhook, external_apis, "GET", "HTTPS")
 ```

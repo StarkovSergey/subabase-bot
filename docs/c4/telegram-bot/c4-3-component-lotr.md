@@ -19,6 +19,8 @@ Container_Boundary(backend, "Telegram Webhook Function") {
 
     Boundary(application, "Application", "Module") {
         Component(lotr_uc, "Get Lotr Quote Use Case", "TypeScript Module", "Получает случайную цитату, выбирает ответ (цитата или сервис недоступен) и отправляет")
+        Component(reply_in_chat, "Reply In Chat", "TypeScript Module", "Отправляет ответ и запоминает его")
+        Component(message_log, "Message Log", "TypeScript Module", "Сохраняет входящие и ответы бота")
     }
 
     Boundary(adapters, "Adapters", "Module") {
@@ -31,6 +33,8 @@ Boundary(external_apis, "External APIs") {
     System_Ext(theoneapi, "The One API", "API цитат из «Властелина колец»")
 }
 
+ContainerDb(db, "База данных", "Supabase Postgres", "users, messages")
+
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
 Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
@@ -38,7 +42,11 @@ Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, lotr_uc, "команда /lotr")
 Rel(lotr_uc, lotr_presenter, "тексты ответов (временная зависимость)")
 Rel(lotr_uc, the_one_client, "получить цитату")
-Rel(lotr_uc, telegram_client, "sendMessage")
+Rel(message_router, message_log, "запомнить входящее (до ответа)")
+Rel(lotr_uc, reply_in_chat, "replyWithText")
+Rel(reply_in_chat, telegram_client, "sendMessage")
+Rel(reply_in_chat, message_log, "запомнить ответ бота")
+Rel(message_log, db, "через адаптеры, см. общую диаграмму")
 Rel(the_one_client, theoneapi, "GET /v2/quotes/random/", "HTTPS")
 Rel(telegram_client, telegram, "Bot API", "HTTPS")
 ```

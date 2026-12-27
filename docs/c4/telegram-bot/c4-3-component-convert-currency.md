@@ -19,6 +19,8 @@ Container_Boundary(backend, "Telegram Webhook Function") {
 
     Boundary(application, "Application", "Module") {
         Component(convert_uc, "Convert Currency Use Case", "TypeScript Module", "Валидирует запрос, считает сумму по курсу, выбирает ответ и отправляет")
+        Component(reply_in_chat, "Reply In Chat", "TypeScript Module", "Отправляет ответ и запоминает его")
+        Component(message_log, "Message Log", "TypeScript Module", "Сохраняет входящие и ответы бота")
     }
 
     Boundary(adapters, "Adapters", "Module") {
@@ -31,6 +33,8 @@ Boundary(external_apis, "External APIs") {
     System_Ext(frankfurter, "Frankfurter", "API курсов валют")
 }
 
+ContainerDb(db, "База данных", "Supabase Postgres", "users, messages")
+
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
 Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
@@ -38,7 +42,11 @@ Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, convert_uc, "команда /convert, сумма, из валюты, в валюту")
 Rel(convert_uc, convert_presenter, "тексты ответов (временная зависимость)")
 Rel(convert_uc, frankfurter_client, "получить курс")
-Rel(convert_uc, telegram_client, "sendMessage")
+Rel(message_router, message_log, "запомнить входящее (до ответа)")
+Rel(convert_uc, reply_in_chat, "replyWithText")
+Rel(reply_in_chat, telegram_client, "sendMessage")
+Rel(reply_in_chat, message_log, "запомнить ответ бота")
+Rel(message_log, db, "через адаптеры, см. общую диаграмму")
 Rel(frankfurter_client, frankfurter, "GET /v2/rate", "HTTPS")
 Rel(telegram_client, telegram, "Bot API", "HTTPS")
 ```

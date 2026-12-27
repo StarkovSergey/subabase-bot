@@ -1,41 +1,56 @@
 # C4 Deployment — локальная разработка
 
-Функции запускаются на машине разработчика локальным Supabase-стеком. Telegram не может достучаться до `localhost`, поэтому наружу порт Edge Functions пробрасывается через Cloudflare Quick Tunnel (`cloudflared`).
+Бэкенд работает в локальном Supabase-стеке (Docker), админка — на dev-сервере Vite. Telegram не может достучаться до `localhost`, поэтому API пробрасывается наружу через Cloudflare Quick Tunnel (`cloudflared`).
 
-Продакшен-вариант: [`c4-deployment-prod.md`](c4-deployment-prod.md). Контейнерная диаграмма: [`c4-2-container.md`](c4-2-container.md). Внешние API на диаграмме свёрнуты в один блок, детали запросов — в контейнерной диаграмме.
+Продакшен-вариант: [`c4-deployment-prod.md`](c4-deployment-prod.md), контейнеры: [`c4-2-container.md`](c4-2-container.md).
 
-- Локальный стек Supabase крутится в Docker: нужен запущенный Docker (Docker Desktop или Docker Engine). `supabase start` поднимает контейнеры сервисов Supabase, в том числе API-шлюз Kong (`http://127.0.0.1:54321`, порт из `supabase/config.jsonc`) и Edge Runtime, который исполняет функции. На диаграмме он показан блоком «Docker: локальный Supabase», внутри него обе Edge Functions; запрос к ним идёт через Kong по `/functions/v1/<имя-функции>`.
-- Запуск функций: `supabase functions serve --env-file .env`. Код из `supabase/` монтируется в контейнер Edge Runtime, изменения подхватываются без перезапуска стека.
-- Туннель: `cloudflared tunnel --url http://127.0.0.1:54321`, выдаёт публичный URL вида `*.trycloudflare.com`.
-- Конфигурация — файл `.env` (секреты и `PUBLIC_URL` с текущим URL туннеля), в `.gitignore`. Без `PUBLIC_URL` `config.ts` возьмёт локальный `SUPABASE_URL`, который Telegram недоступен.
-- URL туннеля меняется при каждом запуске `cloudflared`: после этого обнови `PUBLIC_URL`, перезапусти `functions serve` и снова вызови `curl -X POST http://127.0.0.1:54321/functions/v1/set-webhook`. Автоматической регистрации при старте больше нет.
+- **Запуск бэкенда:** `deno task dev:start` поднимает туннель и стек и регистрирует webhook, если адрес туннеля новый. Остановить: `deno task dev:down`.
+- **Конфигурация:** `supabase/functions/.env.local` (секреты и `PUBLIC_URL`, который `dev:start` записывает сам), в Git не попадает.
+- **Новые функции** появляются после перезапуска стека (`deno task dev:start --restart`). Запуск с hot reload из терминала: `deno task dev:fn`.
+- **Запуск админки:** `pnpm dev` в репозитории `bot-admin-frontend`, в его `.env.local` — `VITE_API_URL=http://127.0.0.1:54321/functions/v1`.
 
 ```mermaid
 C4Deployment
 title Deployment Diagram — локальная разработка
 
 Deployment_Node(internet, "Интернет", "Публичная сеть") {
-    System_Ext(tunnel_edge, "Cloudflare Quick Tunnel", "*.trycloudflare.com: принимает HTTPS на публичный URL и передаёт в туннель")
     System_Ext(telegram, "Telegram", "Bot API: доставка сообщений и webhook")
-}
-
-Deployment_Node(dev_machine, "Компьютер разработчика", "Локальная машина") {
-    Container(tunnel_client, "cloudflared", "cloudflared tunnel --url http://127.0.0.1:54321", "Пробрасывает трафик туннеля на локальный API-шлюз Supabase")
-    Deployment_Node(docker, "Docker: локальный Supabase", "supabase start, supabase functions serve") {
-        Container(set_webhook, "set-webhook", "Edge Function, TypeScript", "/functions/v1/set-webhook; вызывается вручную через curl")
-        Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "/functions/v1/telegram-webhook")
-    }
-}
-
-Deployment_Node(external_apis, "Внешние API", "Публичные сервисы") {
+    System_Ext(tunnel_edge, "Cloudflare Quick Tunnel", "*.trycloudflare.com")
     System_Ext(apis, "Внешние API", "Frankfurter, WeatherAPI.com, JokeAPI, Dog CEO, The One API, CATAAS")
 }
 
-UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+Deployment_Node(dev_machine, "Компьютер разработчика", "Локальная машина") {
+    Container(tunnel_client, "cloudflared", "tunnel --url :54321", "Пробрасывает туннель на API-шлюз")
+    Deployment_Node(browser, "Фронтенд: bot-admin-frontend", "Браузер, localhost:5173") {
+        Container(admin_app, "Админка", "React SPA, Vite dev server", "Читает переписку")
+    }
+    Deployment_Node(docker, "Docker: локальный Supabase", "deno task dev:start") {
+        Container(kong, "Kong", "API-шлюз, :54321", "Маршрутизирует /functions/v1 и Data API")
+        Deployment_Node(edge, "Edge Runtime", "Deno") {
+            Container(webhook, "telegram-webhook", "Edge Function", "Бот")
+            Container(set_webhook, "set-webhook", "Edge Function", "Регистрация webhook")
+            Container(admin_dialogs, "admin-dialogs", "Edge Function", "Список диалогов")
+            Container(admin_messages, "admin-messages", "Edge Function", "Страницы сообщений")
+            Container(health, "health", "Edge Function", "Проверка стека")
+        }
+        ContainerDb(db, "Postgres", ":54322", "users, messages, admin_dialogs")
+        Container(studio, "Studio", ":54323", "Просмотр базы")
+    }
+}
+
+UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 
 Rel(telegram, tunnel_edge, "POST update", "HTTPS")
 Rel(tunnel_edge, tunnel_client, "Туннель", "Cloudflare Tunnel")
-Rel(tunnel_client, webhook, "Проксирует", "HTTP")
+Rel(tunnel_client, kong, "Проксирует", "HTTP")
+Rel(admin_app, kong, "GET admin-dialogs, admin-messages", "HTTP")
+Rel(kong, webhook, "Вызывает", "HTTP")
+Rel(kong, admin_dialogs, "Вызывает", "HTTP")
+Rel(kong, admin_messages, "Вызывает", "HTTP")
+Rel(webhook, db, "Пишет журнал", "Data API через Kong")
+Rel(admin_dialogs, db, "Читает", "Data API через Kong")
+Rel(admin_messages, db, "Читает", "Data API через Kong")
+Rel(studio, db, "Читает и правит")
 Rel(webhook, telegram, "sendMessage, sendPhoto", "Bot API")
 Rel(set_webhook, telegram, "setWebhook", "Bot API")
 Rel(webhook, apis, "GET", "HTTPS")

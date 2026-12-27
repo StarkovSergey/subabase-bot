@@ -19,6 +19,8 @@ Container_Boundary(backend, "Telegram Webhook Function") {
 
     Boundary(application, "Application", "Module") {
         Component(joke_uc, "Get Joke Use Case", "TypeScript Module", "Валидирует запрос, получает шутку (при отсутствии шуток в категории — ещё и список категорий без Dark), выбирает ответ и отправляет")
+        Component(reply_in_chat, "Reply In Chat", "TypeScript Module", "Отправляет ответ и запоминает его")
+        Component(message_log, "Message Log", "TypeScript Module", "Сохраняет входящие и ответы бота")
     }
 
     Boundary(adapters, "Adapters", "Module") {
@@ -31,6 +33,8 @@ Boundary(external_apis, "External APIs") {
     System_Ext(jokeapi, "JokeAPI", "API шуток")
 }
 
+ContainerDb(db, "База данных", "Supabase Postgres", "users, messages")
+
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
 Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
@@ -38,7 +42,11 @@ Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, joke_uc, "команда /joke, категория")
 Rel(joke_uc, joke_presenter, "тексты ответов (временная зависимость)")
 Rel(joke_uc, joke_client, "получить шутку, список категорий")
-Rel(joke_uc, telegram_client, "sendMessage")
+Rel(message_router, message_log, "запомнить входящее (до ответа)")
+Rel(joke_uc, reply_in_chat, "replyWithText")
+Rel(reply_in_chat, telegram_client, "sendMessage")
+Rel(reply_in_chat, message_log, "запомнить ответ бота")
+Rel(message_log, db, "через адаптеры, см. общую диаграмму")
 Rel(joke_client, jokeapi, "GET /joke/{category}?safe-mode, GET /categories", "HTTPS")
 Rel(telegram_client, telegram, "Bot API", "HTTPS")
 ```

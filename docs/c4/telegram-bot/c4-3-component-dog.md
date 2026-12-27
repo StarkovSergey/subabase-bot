@@ -19,6 +19,8 @@ Container_Boundary(backend, "Telegram Webhook Function") {
 
     Boundary(application, "Application", "Module") {
         Component(dog_uc, "Get Dog Use Case", "TypeScript Module", "Получает адрес случайного фото и отправляет фото в чат; при ошибке сервиса или отправки выбирает текст ответа и отправляет его")
+        Component(reply_in_chat, "Reply In Chat", "TypeScript Module", "Отправляет ответ и запоминает его")
+        Component(message_log, "Message Log", "TypeScript Module", "Сохраняет входящие и ответы бота")
     }
 
     Boundary(adapters, "Adapters", "Module") {
@@ -31,6 +33,8 @@ Boundary(external_apis, "External APIs") {
     System_Ext(dogceo, "Dog CEO", "API фото собак")
 }
 
+ContainerDb(db, "База данных", "Supabase Postgres", "users, messages")
+
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
 Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
@@ -38,7 +42,11 @@ Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, dog_uc, "команда /dog")
 Rel(dog_uc, dog_presenter, "тексты ошибок (временная зависимость)")
 Rel(dog_uc, dog_client, "получить адрес фото")
-Rel(dog_uc, telegram_client, "sendPhoto, sendMessage")
+Rel(message_router, message_log, "запомнить входящее (до ответа)")
+Rel(dog_uc, reply_in_chat, "replyWithPhoto, replyWithText")
+Rel(reply_in_chat, telegram_client, "sendPhoto, sendMessage")
+Rel(reply_in_chat, message_log, "запомнить ответ бота")
+Rel(message_log, db, "через адаптеры, см. общую диаграмму")
 Rel(dog_client, dogceo, "GET /breeds/image/random", "HTTPS")
 Rel(telegram_client, telegram, "Bot API", "HTTPS")
 ```

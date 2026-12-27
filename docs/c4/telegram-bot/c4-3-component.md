@@ -1,6 +1,8 @@
 # C4 Level 3 — Component (Telegram Webhook Function)
 
-Компоненты контейнера `telegram-webhook` (Supabase Edge Function, Deno) по трёхслойной архитектуре: presentation → application → adapters. Точка входа — `supabase/functions/telegram-webhook/index.ts`, остальной код лежит в `supabase/src`. Адаптеры и конфигурация (`supabase/src/config.ts`) общие с функцией `set-webhook` (см. [контейнерную диаграмму](../c4-2-container.md)); её в этой диаграмме нет, потому что она вызывает только `setWebhook` Telegram API Client.
+Компоненты контейнера `telegram-webhook` (Supabase Edge Function, Deno) по трёхслойной архитектуре: presentation → application → adapters. Точка входа — `supabase/functions/telegram-webhook/index.ts`, остальной код лежит в `supabase/src`. Telegram API Client и конфигурация (`supabase/src/config.ts`) общие с функцией `set-webhook`, а Supabase DB Client — с [Admin API](../admin-api/c4-3-component-admin-api.md).
+
+**Журнал переписки.** Router запоминает входящее сообщение до ответа и не отвечает на повторную доставку. Все use cases отвечают через Reply In Chat: он отправляет сообщение и сохраняет ответ. Сбой сохранения пишется в лог и не мешает ответу.
 
 Диаграммы по отдельным use case:
 
@@ -24,7 +26,7 @@ System_Ext(telegram, "Telegram", "Bot API и доставка webhook")
 Container_Boundary(backend, "Telegram Webhook Function") {
     Boundary(presentation, "Presentation", "Module") {
         Component(webhook_router, "Telegram Webhook Function", "Supabase Edge Function", "Проверяет секрет webhook (заголовок X-Telegram-Bot-Api-Secret-Token) и передаёт Update в message router; ошибки обработки не пробрасывает, чтобы Telegram не повторял запрос")
-        Component(message_router, "Telegram Message Router", "TypeScript Module", "Определяет команду по тексту сообщения и направляет в use case")
+        Component(message_router, "Telegram Message Router", "TypeScript Module", "Запоминает входящее, определяет команду и направляет в use case")
         Component(start_presenter, "Start Presenter", "TypeScript Module", "Формирует текст приветствия")
         Component(convert_presenter, "Convert Currency Presenter", "TypeScript Module", "Формирует тексты ответов конвертации и форматирует числа")
         Component(weather_presenter, "Get Weather Presenter", "TypeScript Module", "Формирует тексты ответов о погоде")
@@ -44,6 +46,8 @@ Container_Boundary(backend, "Telegram Webhook Function") {
         Component(lotr_uc, "Get Lotr Quote Use Case", "TypeScript Module", "Получает случайную цитату, выбирает ответ (цитата или сервис недоступен) и отправляет")
         Component(cat_uc, "Get Cat Use Case", "TypeScript Module", "Валидирует длину текста /cat (если он есть, не длиннее 30 символов), получает адрес картинки (с надписью или без), отправляет фото; при ошибке выбирает текст ответа и отправляет его")
         Component(default_uc, "Default Help Use Case", "TypeScript Module", "Выбирает подсказку со списком команд и отправляет её")
+        Component(reply_in_chat, "Reply In Chat", "TypeScript Module", "Отправляет текст или фото и запоминает отправленный ответ")
+        Component(message_log, "Message Log", "TypeScript Module", "Сохраняет входящие с профилем автора и ответы бота")
     }
 
     Boundary(adapters, "Adapters", "Module") {
@@ -54,8 +58,13 @@ Container_Boundary(backend, "Telegram Webhook Function") {
         Component(dog_client, "Dog API Client", "TypeScript Module", "Запрос адреса случайного фото собаки")
         Component(the_one_client, "The One API Client", "TypeScript Module", "Запрос случайной цитаты с Bearer-токеном из конфигурации")
         Component(cataas_client, "CATAAS API Client", "TypeScript Module", "Два метода: адрес картинки со случайным котиком без надписи и с надписью")
+        Component(users_client, "Users Client", "TypeScript Module", "Создаёт или обновляет пользователя")
+        Component(message_log_client, "Message Log Client", "TypeScript Module", "Записывает сообщение, дубликаты пропускает")
+        Component(db_client, "Supabase DB Client", "supabase-js", "Клиент с service_role")
     }
 }
+
+ContainerDb(db, "База данных", "Supabase Postgres", "users, messages")
 
 Boundary(external_apis, "External APIs") {
     System_Ext(frankfurter, "Frankfurter", "API курсов валют")
@@ -70,6 +79,7 @@ UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
 
 Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(webhook_router, message_router, "передаёт Update")
+Rel(message_router, message_log, "запомнить входящее (до ответа)")
 Rel(message_router, start_uc, "команда /start")
 Rel(message_router, convert_uc, "команда /convert")
 Rel(message_router, weather_uc, "команда /weather")
@@ -88,20 +98,29 @@ Rel(lotr_uc, lotr_presenter, "тексты ответа (временная за
 Rel(cat_uc, cat_presenter, "тексты ответа (временная зависимость)")
 Rel(default_uc, help_presenter, "тексты ответа (временная зависимость)")
 
-Rel(start_uc, telegram_client, "sendMessage")
 Rel(convert_uc, frankfurter_client, "получить курс")
-Rel(convert_uc, telegram_client, "sendMessage")
 Rel(weather_uc, weather_client, "получить погоду")
-Rel(weather_uc, telegram_client, "sendMessage")
 Rel(joke_uc, joke_client, "получить шутку, список категорий")
-Rel(joke_uc, telegram_client, "sendMessage")
 Rel(dog_uc, dog_client, "получить адрес фото")
-Rel(dog_uc, telegram_client, "sendPhoto, sendMessage")
 Rel(lotr_uc, the_one_client, "получить цитату")
-Rel(lotr_uc, telegram_client, "sendMessage")
 Rel(cat_uc, cataas_client, "котик без надписи или с надписью (выбор по наличию текста)")
-Rel(cat_uc, telegram_client, "sendPhoto, sendMessage")
-Rel(default_uc, telegram_client, "sendMessage")
+
+Rel(start_uc, reply_in_chat, "replyWithText")
+Rel(convert_uc, reply_in_chat, "replyWithText")
+Rel(weather_uc, reply_in_chat, "replyWithText")
+Rel(joke_uc, reply_in_chat, "replyWithText")
+Rel(dog_uc, reply_in_chat, "replyWithPhoto, replyWithText")
+Rel(lotr_uc, reply_in_chat, "replyWithText")
+Rel(cat_uc, reply_in_chat, "replyWithPhoto, replyWithText")
+Rel(default_uc, reply_in_chat, "replyWithText")
+
+Rel(reply_in_chat, telegram_client, "sendMessage, sendPhoto")
+Rel(reply_in_chat, message_log, "запомнить ответ бота")
+Rel(message_log, users_client, "upsert автора")
+Rel(message_log, message_log_client, "сохранить сообщение")
+Rel(users_client, db_client, "запрос")
+Rel(message_log_client, db_client, "запрос")
+Rel(db_client, db, "INSERT, UPSERT", "Data API")
 
 Rel(telegram_client, telegram, "Bot API", "HTTPS")
 Rel(frankfurter_client, frankfurter, "GET /v2/rate", "HTTPS")

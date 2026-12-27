@@ -19,6 +19,8 @@ Container_Boundary(backend, "Telegram Webhook Function") {
 
     Boundary(application, "Application", "Module") {
         Component(weather_uc, "Get Weather Use Case", "TypeScript Module", "Валидирует запрос, получает погоду, выбирает ответ и отправляет")
+        Component(reply_in_chat, "Reply In Chat", "TypeScript Module", "Отправляет ответ и запоминает его")
+        Component(message_log, "Message Log", "TypeScript Module", "Сохраняет входящие и ответы бота")
     }
 
     Boundary(adapters, "Adapters", "Module") {
@@ -31,6 +33,8 @@ Boundary(external_apis, "External APIs") {
     System_Ext(weatherapi, "WeatherAPI.com", "API текущей погоды")
 }
 
+ContainerDb(db, "База данных", "Supabase Postgres", "users, messages")
+
 UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
 
 Rel(telegram, webhook_router, "POST /functions/v1/telegram-webhook", "HTTPS")
@@ -38,7 +42,11 @@ Rel(webhook_router, message_router, "передаёт Update")
 Rel(message_router, weather_uc, "команда /weather, город")
 Rel(weather_uc, weather_presenter, "тексты ответов (временная зависимость)")
 Rel(weather_uc, weather_client, "получить погоду")
-Rel(weather_uc, telegram_client, "sendMessage")
+Rel(message_router, message_log, "запомнить входящее (до ответа)")
+Rel(weather_uc, reply_in_chat, "replyWithText")
+Rel(reply_in_chat, telegram_client, "sendMessage")
+Rel(reply_in_chat, message_log, "запомнить ответ бота")
+Rel(message_log, db, "через адаптеры, см. общую диаграмму")
 Rel(weather_client, weatherapi, "GET /v1/current.json", "HTTPS")
 Rel(telegram_client, telegram, "Bot API", "HTTPS")
 ```
