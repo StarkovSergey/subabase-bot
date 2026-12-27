@@ -6,6 +6,8 @@
 | ------------------- | ------------------------------------------------------------- | ------------------------------ |
 | `telegram-webhook`  | Принимает апдейты от Telegram и отвечает на команды бота      | Заголовок `X-Telegram-Bot-Api-Secret-Token` |
 | `set-webhook`       | Регистрирует вебхук `telegram-webhook` в Telegram (идемпотентно) | Открыта (`auth: none`)      |
+| `admin-dialogs`     | Список диалогов для админки, [контракт](docs/api/admin-api.md) | Открыта (`auth: none`)      |
+| `admin-messages`    | Сообщения для админки по страницам, [контракт](docs/api/admin-api.md) | Открыта (`auth: none`) |
 
 ## Переменные окружения (secrets)
 
@@ -21,8 +23,11 @@
 ## Деплой
 
 ```bash
+supabase db push
 supabase functions deploy telegram-webhook
 supabase functions deploy set-webhook
+supabase functions deploy admin-dialogs
+supabase functions deploy admin-messages
 ```
 
 ## Установка вебхука (`set-webhook`)

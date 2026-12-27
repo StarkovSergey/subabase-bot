@@ -507,6 +507,14 @@
     "health": {
       "enabled": true,
       "verify_jwt": false
+    },
+    "admin-dialogs": {
+      "enabled": true,
+      "verify_jwt": false
+    },
+    "admin-messages": {
+      "enabled": true,
+      "verify_jwt": false
     }
   }
 }

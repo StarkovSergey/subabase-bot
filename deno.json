@@ -2,7 +2,7 @@
   "tasks": {
     "check": {
       "description": "Type-check Edge Functions and shared bot code",
-      "command": "deno check supabase/functions/telegram-webhook/index.ts supabase/functions/set-webhook/index.ts supabase/functions/health/index.ts"
+      "command": "deno check supabase/functions/telegram-webhook/index.ts supabase/functions/set-webhook/index.ts supabase/functions/health/index.ts supabase/functions/admin-dialogs/index.ts supabase/functions/admin-messages/index.ts"
     },
     "dev:start": {
       "description": "Full launch, safe to repeat: reuses a running tunnel, restarts the stack only when needed, registers the webhook only for a new tunnel address (flags: --restart, --no-webhook)",

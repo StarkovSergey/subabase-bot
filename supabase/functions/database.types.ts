@@ -87,6 +87,13 @@ export type Database = {
             foreignKeyName: "messages_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
+            referencedRelation: "admin_dialogs";
+            referencedColumns: ["user_id"];
+          },
+          {
+            foreignKeyName: "messages_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
             referencedRelation: "users";
             referencedColumns: ["id"];
           },
@@ -119,7 +126,20 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      "admin_dialogs": {
+        Row: {
+          "chat_id": number;
+          "last_message_role": string;
+          "last_message_sent_at": string;
+          "last_message_text": string;
+          "user_first_name": string | null;
+          "user_id": number | null;
+          "user_last_name": string | null;
+          "user_username": string | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
     };
     Functions: {
       [_ in never]: never;
